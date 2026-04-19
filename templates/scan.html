@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}New Scan – VulnScanner{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="bi bi-radar me-2"></i>New Scan</h2>
+
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-search me-1 text-primary"></i> Scan Target Configuration
+      </div>
+      <div class="card-body">
+
+        {% if error %}
+          <div class="alert alert-danger">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ error }}
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('new_scan') }}" novalidate>
+
+          <!-- Target IP address -->
+          <div class="mb-3">
+            <label for="ip_address" class="form-label fw-semibold">
+              Target IP Address <span class="text-danger">*</span>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-hdd-network"></i></span>
+              <input
+                type="text"
+                id="ip_address"
+                name="ip_address"
+                class="form-control"
+                placeholder="e.g. 192.168.1.1"
+                required
+                autofocus
+              />
+            </div>
+            <div class="form-text">
+              Enter a single IPv4 or IPv6 address. CIDR ranges are also accepted
+              (e.g. 192.168.1.0/24) but may take much longer.
+            </div>
+          </div>
+
+          <!-- Nmap arguments -->
+          <div class="mb-4">
+            <label for="scan_args" class="form-label fw-semibold">
+              Nmap Arguments
+            </label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-terminal"></i></span>
+              <input
+                type="text"
+                id="scan_args"
+                name="scan_args"
+                class="form-control font-monospace"
+                value="-sV"
+                placeholder="-sV"
+              />
+            </div>
+            <div class="form-text">
+              Default: <code>-sV</code> (service/version detection).
+              Add <code>-O</code> for OS detection (requires root/admin).
+              Add <code>-p-</code> to scan all 65535 ports (slow).
+            </div>
+          </div>
+
+          <!-- Quick presets -->
+          <div class="mb-4">
+            <p class="form-label fw-semibold mb-2">Quick Presets</p>
+            <div class="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                onclick="setArgs('-sV')"
+              >Service Detection</button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                onclick="setArgs('-sV -O')"
+              >+ OS Detection</button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                onclick="setArgs('-sV -p 1-1024')"
+              >Common Ports (1–1024)</button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                onclick="setArgs('-sV -p-')"
+              >All Ports (slow)</button>
+            </div>
+          </div>
+
+          <!-- Warning box -->
+          <div class="alert alert-warning d-flex gap-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+            <div>
+              <strong>Legal Notice:</strong> Only scan hosts you own or have
+              explicit written permission to test. Unauthorized network scanning
+              is illegal in many jurisdictions.
+            </div>
+          </div>
+
+          <div class="d-grid">
+            <button type="submit" class="btn btn-primary btn-lg">
+              <i class="bi bi-play-fill me-1"></i> Queue Scan
+            </button>
+          </div>
+
+        </form>
+      </div><!-- /card-body -->
+    </div><!-- /card -->
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/** Set the scan-arguments input to a preset value. */
+function setArgs(args) {
+  document.getElementById("scan_args").value = args;
+}
+</script>
+{% endblock %}
