@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<!--
+  base.html
+  ---------
+  Base layout template for the Network Vulnerability Scanner dashboard.
+
+  Features:
+  - UTF-8 charset (supports Arabic text and other multi-byte characters)
+  - Bootstrap 5 for responsive layout and pre-built UI components
+  - Chart.js CDN include (used by dashboard.html)
+  - Simple sidebar navigation for all main sections
+  - Flash-message block for user feedback
+  - Cairo-timezone note in the footer
+-->
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Network Vulnerability Scanner{% endblock %}</title>
+
+  <!-- Bootstrap 5 CSS (CDN) -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+  <!-- Bootstrap Icons (CDN) -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+
+  <style>
+    /* ── Sidebar layout ─────────────────────────────────────────────── */
+    body {
+      display: flex;
+      min-height: 100vh;
+      background-color: #f0f2f5;
+    }
+
+    #sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: #1a1d23;
+      color: #c9d1d9;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+    }
+
+    #sidebar .brand {
+      padding: 1.25rem 1rem;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #58a6ff;
+      border-bottom: 1px solid #30363d;
+    }
+
+    #sidebar .nav-link {
+      color: #c9d1d9;
+      padding: 0.65rem 1rem;
+      border-radius: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.95rem;
+    }
+
+    #sidebar .nav-link:hover,
+    #sidebar .nav-link.active {
+      background: #2d333b;
+      color: #58a6ff;
+    }
+
+    #main-content {
+      flex: 1;
+      padding: 1.5rem 2rem;
+      overflow-y: auto;
+    }
+
+    /* ── Severity badges ────────────────────────────────────────────── */
+    .badge-CRITICAL { background-color: #6f1a1a; color: #fff; }
+    .badge-HIGH     { background-color: #c0392b; color: #fff; }
+    .badge-MEDIUM   { background-color: #e67e22; color: #fff; }
+    .badge-LOW      { background-color: #27ae60; color: #fff; }
+    .badge-UNKNOWN  { background-color: #7f8c8d; color: #fff; }
+
+    /* ── Status badges ──────────────────────────────────────────────── */
+    .badge-Pending   { background-color: #6c757d; color: #fff; }
+    .badge-Running   { background-color: #0d6efd; color: #fff; }
+    .badge-Completed { background-color: #198754; color: #fff; }
+    .badge-Failed    { background-color: #dc3545; color: #fff; }
+
+    /* ── Responsive sidebar collapse (mobile) ───────────────────────── */
+    @media (max-width: 768px) {
+      #sidebar { width: 100%; flex-direction: row; overflow-x: auto; }
+      #main-content { padding: 1rem; }
+    }
+  </style>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <!-- ════════════════════════════════════ SIDEBAR ════════════════════════ -->
+  <nav id="sidebar">
+    <div class="brand">
+      <i class="bi bi-shield-lock-fill me-1"></i> VulnScanner
+    </div>
+    <ul class="nav flex-column mt-2">
+      <li class="nav-item">
+        <a
+          href="{{ url_for('dashboard') }}"
+          class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
+        >
+          <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+      </li>
+      <li class="nav-item">
+        <a
+          href="{{ url_for('new_scan') }}"
+          class="nav-link {% if request.endpoint == 'new_scan' %}active{% endif %}"
+        >
+          <i class="bi bi-radar"></i> New Scan
+        </a>
+      </li>
+      <li class="nav-item">
+        <a
+          href="{{ url_for('reports') }}"
+          class="nav-link {% if request.endpoint in ('reports', 'scan_detail') %}active{% endif %}"
+        >
+          <i class="bi bi-clipboard-data"></i> Reports
+        </a>
+      </li>
+      <li class="nav-item">
+        <a
+          href="{{ url_for('diff_view') }}"
+          class="nav-link {% if request.endpoint == 'diff_view' %}active{% endif %}"
+        >
+          <i class="bi bi-arrow-left-right"></i> Diff Scans
+        </a>
+      </li>
+    </ul>
+
+    <!-- Spacer + timezone note at the bottom of the sidebar -->
+    <div class="mt-auto px-3 py-2" style="font-size: 0.75rem; color: #6e7681; border-top: 1px solid #30363d;">
+      <i class="bi bi-clock"></i> Timezone: Africa/Cairo
+    </div>
+  </nav>
+
+  <!-- ════════════════════════════════ MAIN CONTENT ═══════════════════════ -->
+  <div id="main-content">
+
+    <!-- Flash messages (e.g. errors, success notices from Flask) -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- Bootstrap 5 JS bundle (includes Popper) -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    crossorigin="anonymous"
+  ></script>
+
+  <!-- Chart.js (included here; only used when a page needs it) -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"
+    crossorigin="anonymous"
+  ></script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Reports – VulnScanner{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-clipboard-data me-2"></i>Scan Reports</h2>
+  <a href="{{ url_for('new_scan') }}" class="btn btn-primary">
+    <i class="bi bi-plus-lg me-1"></i> New Scan
+  </a>
+</div>
+
+{% if scans %}
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th>
+          <th>Host IP</th>
+          <th>OS Guess</th>
+          <th>Nmap Args</th>
+          <th>Status</th>
+          <th>Queued (Cairo)</th>
+          <th>Finished (Cairo)</th>
+          <th>CVEs</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in scans %}
+        <tr>
+          <td class="text-muted small">{{ scan.id }}</td>
+
+          <td>
+            <i class="bi bi-hdd me-1 text-secondary"></i>
+            <strong>{{ scan.host.ip_address }}</strong>
+          </td>
+
+          <td class="text-muted small">
+            {{ scan.host.os_info or '—' }}
+          </td>
+
+          <td>
+            <code class="small">{{ scan.scan_args or '—' }}</code>
+          </td>
+
+          <td>
+            <span class="badge badge-{{ scan.status }} rounded-pill px-3">
+              {{ scan.status }}
+            </span>
+          </td>
+
+          <td class="text-muted small">
+            {{ scan.created_at.strftime('%Y-%m-%d %H:%M') if scan.created_at else '—' }}
+          </td>
+
+          <td class="text-muted small">
+            {{ scan.finished_at.strftime('%Y-%m-%d %H:%M') if scan.finished_at else '—' }}
+          </td>
+
+          <td>
+            {# Count total CVEs across all services in this scan #}
+            {% set cve_count = namespace(n=0) %}
+            {% for svc in scan.services %}
+              {% set cve_count.n = cve_count.n + svc.vulnerabilities | length %}
+            {% endfor %}
+            {% if cve_count.n > 0 %}
+              <span class="badge bg-danger">{{ cve_count.n }}</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+
+          <td>
+            {% if scan.status == 'Completed' %}
+              <a
+                href="{{ url_for('scan_detail', scan_id=scan.id) }}"
+                class="btn btn-sm btn-outline-primary"
+              >
+                <i class="bi bi-eye me-1"></i>View
+              </a>
+            {% elif scan.status == 'Failed' %}
+              <span
+                class="text-danger small"
+                title="{{ scan.error_message }}"
+                data-bs-toggle="tooltip"
+              >
+                <i class="bi bi-info-circle"></i> Error
+              </span>
+            {% elif scan.status in ('Pending', 'Running') %}
+              <span class="text-muted small">
+                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                {{ scan.status }}…
+              </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div><!-- /card -->
+
+{% else %}
+<div class="card border-0 shadow-sm">
+  <div class="card-body text-center py-5">
+    <i class="bi bi-inbox fs-1 text-muted"></i>
+    <p class="mt-3 text-muted">No scans have been run yet.</p>
+    <a href="{{ url_for('new_scan') }}" class="btn btn-primary">
+      <i class="bi bi-play-fill me-1"></i> Start Your First Scan
+    </a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Initialise Bootstrap tooltips for error messages
+const tooltipTriggers = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+tooltipTriggers.forEach(el => new bootstrap.Tooltip(el));
+
+// Auto-refresh the page every 10 seconds if any scan is Pending or Running
+// so the user sees live status updates without manually refreshing.
+const needsRefresh = document.querySelector('.badge-Pending, .badge-Running');
+if (needsRefresh) {
+  setTimeout(() => location.reload(), 10000);
+}
+</script>
+{% endblock %}

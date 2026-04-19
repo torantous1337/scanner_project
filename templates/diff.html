@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Diff Scans – VulnScanner{% endblock %}
+
+{% block content %}
+<h2 class="mb-4"><i class="bi bi-arrow-left-right me-2"></i>Compare Two Scans</h2>
+
+<!-- ── Selection form ──────────────────────────────────────────────────────── -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white fw-semibold">
+    <i class="bi bi-sliders me-1 text-primary"></i> Select Scans to Compare
+  </div>
+  <div class="card-body">
+
+    {% if error %}
+      <div class="alert alert-danger">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ error }}
+      </div>
+    {% endif %}
+
+    {% if not host_scans %}
+      <div class="alert alert-info mb-0">
+        <i class="bi bi-info-circle me-1"></i>
+        You need at least two completed scans on the same host to use this feature.
+        <a href="{{ url_for('new_scan') }}">Run a scan now →</a>
+      </div>
+    {% else %}
+
+    <form method="post" action="{{ url_for('diff_view') }}" id="diffForm">
+
+      <!-- Host selector — updates the scan dropdowns via JavaScript -->
+      <div class="mb-3">
+        <label for="hostSelect" class="form-label fw-semibold">Target Host</label>
+        <select id="hostSelect" class="form-select" onchange="updateScanDropdowns()">
+          <option value="">— Select a host —</option>
+          {% for host in hosts %}
+            {% if host.id in host_scans %}
+              <option value="{{ host.id }}">{{ host.ip_address }}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="row g-3 mb-4">
+
+        <div class="col-sm-6">
+          <label for="scan_id_a" class="form-label fw-semibold">
+            Scan A (older / baseline)
+          </label>
+          <select id="scan_id_a" name="scan_id_a" class="form-select" required>
+            <option value="">— Choose scan A —</option>
+          </select>
+        </div>
+
+        <div class="col-sm-6">
+          <label for="scan_id_b" class="form-label fw-semibold">
+            Scan B (newer / comparison)
+          </label>
+          <select id="scan_id_b" name="scan_id_b" class="form-select" required>
+            <option value="">— Choose scan B —</option>
+          </select>
+        </div>
+
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="compareBtn" disabled>
+        <i class="bi bi-arrow-left-right me-1"></i> Compare
+      </button>
+
+    </form>
+
+    {% endif %}
+  </div>
+</div><!-- /card -->
+
+
+<!-- ── Diff results ────────────────────────────────────────────────────────── -->
+{% if diff_result %}
+  {% set scan_a = diff_result.scan_a %}
+  {% set scan_b = diff_result.scan_b %}
+
+  <h4 class="mb-3">
+    Diff: Scan #{{ scan_a.id }} → Scan #{{ scan_b.id }}
+    <span class="text-muted fs-6 fw-normal">
+      ({{ scan_a.host.ip_address }})
+    </span>
+  </h4>
+
+  <!-- ── New ports ── -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header fw-semibold text-success bg-success bg-opacity-10">
+      <i class="bi bi-plus-circle-fill me-1"></i>
+      New Ports Opened ({{ diff_result.new_ports | length }})
+    </div>
+    <div class="card-body p-0">
+      {% if diff_result.new_ports %}
+        <table class="table table-sm mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Protocol/Port</th>
+              <th>State</th>
+              <th>Service</th>
+              <th>Product / Version</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for svc in diff_result.new_ports %}
+            <tr class="table-success">
+              <td class="font-monospace">{{ svc.protocol }}/{{ svc.port }}</td>
+              <td>{{ svc.state }}</td>
+              <td>{{ svc.service_name or '—' }}</td>
+              <td>{{ svc.product or '' }} {{ svc.version or '' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="p-3 text-muted small">No new ports opened.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Closed ports ── -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header fw-semibold text-danger bg-danger bg-opacity-10">
+      <i class="bi bi-dash-circle-fill me-1"></i>
+      Ports Closed / Disappeared ({{ diff_result.closed_ports | length }})
+    </div>
+    <div class="card-body p-0">
+      {% if diff_result.closed_ports %}
+        <table class="table table-sm mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Protocol/Port</th>
+              <th>State (in A)</th>
+              <th>Service</th>
+              <th>Product / Version</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for svc in diff_result.closed_ports %}
+            <tr class="table-danger">
+              <td class="font-monospace">{{ svc.protocol }}/{{ svc.port }}</td>
+              <td>{{ svc.state }}</td>
+              <td>{{ svc.service_name or '—' }}</td>
+              <td>{{ svc.product or '' }} {{ svc.version or '' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="p-3 text-muted small">No ports disappeared.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Changed service versions ── -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header fw-semibold text-warning bg-warning bg-opacity-10">
+      <i class="bi bi-arrow-repeat me-1"></i>
+      Service Version Changes ({{ diff_result.changed_services | length }})
+    </div>
+    <div class="card-body p-0">
+      {% if diff_result.changed_services %}
+        <table class="table table-sm mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Protocol/Port</th>
+              <th>Version in Scan A</th>
+              <th></th>
+              <th>Version in Scan B</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for chg in diff_result.changed_services %}
+            <tr class="table-warning">
+              <td class="font-monospace">{{ chg.protocol }}/{{ chg.port }}</td>
+              <td>{{ chg.old_version }}</td>
+              <td class="text-center"><i class="bi bi-arrow-right"></i></td>
+              <td>{{ chg.new_version }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="p-3 text-muted small">No service version changes detected.</div>
+      {% endif %}
+    </div>
+  </div>
+
+{% endif %}<!-- /diff_result -->
+{% endblock %}
+
+
+{% block extra_scripts %}
+<script>
+/**
+ * Per-host scan data pre-populated from Flask so JavaScript doesn't need
+ * to make a separate AJAX call.
+ *
+ * Format: { hostId: [ {id, label}, … ], … }
+ */
+const HOST_SCANS = {
+  {% for host_id, scans in host_scans.items() %}
+  "{{ host_id }}": [
+    {% for scan in scans %}
+    {
+      id: {{ scan.id }},
+      label: "Scan #{{ scan.id }} – {{ scan.created_at.strftime('%Y-%m-%d %H:%M') if scan.created_at else '?' }}"
+    },
+    {% endfor %}
+  ],
+  {% endfor %}
+};
+
+/**
+ * Populate the two scan-selection dropdowns whenever the user changes
+ * the host selector.  Enables the Compare button only when both
+ * dropdowns have a value selected.
+ */
+function updateScanDropdowns() {
+  const hostId  = document.getElementById("hostSelect").value;
+  const selA    = document.getElementById("scan_id_a");
+  const selB    = document.getElementById("scan_id_b");
+  const btn     = document.getElementById("compareBtn");
+
+  // Clear existing options
+  [selA, selB].forEach(sel => {
+    sel.innerHTML = '<option value="">— Choose a scan —</option>';
+  });
+
+  if (!hostId || !HOST_SCANS[hostId]) {
+    btn.disabled = true;
+    return;
+  }
+
+  const scans = HOST_SCANS[hostId];
+  scans.forEach(s => {
+    const optA = new Option(s.label, s.id);
+    const optB = new Option(s.label, s.id);
+    selA.add(optA);
+    selB.add(optB);
+  });
+
+  // Pre-select last two scans for convenience (newest first in list)
+  if (scans.length >= 2) {
+    selA.value = scans[scans.length - 1].id;  // oldest
+    selB.value = scans[0].id;                  // newest
+  }
+
+  updateCompareButton();
+}
+
+/** Enable the Compare button only when both scan selects have a value. */
+function updateCompareButton() {
+  const a = document.getElementById("scan_id_a").value;
+  const b = document.getElementById("scan_id_b").value;
+  document.getElementById("compareBtn").disabled = !(a && b);
+}
+
+// Attach change listeners
+document.getElementById("scan_id_a")?.addEventListener("change", updateCompareButton);
+document.getElementById("scan_id_b")?.addEventListener("change", updateCompareButton);
+</script>
+{% endblock %}
